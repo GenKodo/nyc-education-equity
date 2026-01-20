@@ -1,0 +1,195 @@
+---
+title: title: "NYC Education Equity: Borough-Level Analysis of Economic Need and Enrollment"
+
+format: html
+editor: visual
+---
+
+This analysis examines borough-level disparities in economic need and school enrollment across NYC public schools, using the NYC DOE Demographic Snapshot dataset.
+
+**Methods:** Exploratory data analysis and linear regression\
+**Tools:** R (tidyverse, ggplot2), Quarto
+
+```{r}
+
+library(tidyverse)
+
+
+library(readr)
+
+df <- read_csv("data/processed/demographic_snapshot_clean.csv")
+
+
+
+
+glimpse(df)
+
+
+```
+
+```{r}
+names(df)
+
+
+df %>%
+  select(where(is.numeric)) %>%
+  summary()
+
+
+```
+
+```{r}
+df_borough <- df %>%
+  group_by(borough) %>%
+  summarise(
+    n = n(),
+    mean_econ_need = mean(economic_need_index, na.rm = TRUE),
+    median_econ_need = median(economic_need_index, na.rm = TRUE),
+    mean_enrollment = mean(total_enrollment, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(mean_econ_need))
+
+df_borough
+
+```
+
+```{r}
+ggplot(df, aes(x = borough, y = economic_need_index)) +
+  geom_boxplot() +
+  labs(
+    title = "Economic Need Index by Borough",
+    x = "Borough",
+    y = "Economic Need Index"
+  )
+
+```
+
+```{r}
+
+```
+
+```{r}
+df |>
+  mutate(
+    need_group = if_else(
+      economic_need_index > median(economic_need_index, na.rm = TRUE),
+      "High Need",
+      "Lower Need"
+    )
+  ) |>
+  group_by(borough, need_group) |>
+  summarise(
+    mean_enrollment = mean(total_enrollment, na.rm = TRUE),
+    n = n(),
+    .groups = "drop"
+  )
+
+```
+
+## Regression Analysis
+
+```{r}
+model_1 <- lm(
+  total_enrollment ~ economic_need_index,
+  data = df
+)
+
+summary(model_1)
+
+```
+
+```{r}
+model_2 <- lm(
+  total_enrollment ~ economic_need_index + borough,
+  data = df
+)
+
+summary(model_2)
+
+```
+
+```{r}
+library(broom)
+
+tidy(model_2)
+glance(model_2)
+
+```
+
+```{r}
+tidy(model_2, conf.int = TRUE)
+
+```
+
+```{r}
+plot(model_2, which = 1)
+
+```
+
+```{r}
+plot(model_2, which = 2)
+
+```
+
+## Regression Diagnostics
+
+The residuals show heteroskedasticity, with greater variance at lower enrollment levels, suggesting that enrollment size varies more widely among high-need schools. The Q–Q plot indicates right-skewed residuals, motivating a log transformation of enrollment.
+
+## Log-Transformed Enrollment Model
+
+```{r}
+model_3 <- lm(
+  log(total_enrollment) ~ economic_need_index + borough,
+  data = df
+)
+
+summary(model_3)
+
+```
+
+```{r}
+model_interact <- lm(
+  log(total_enrollment) ~ economic_need_index * borough,
+  data = df
+)
+
+summary(model_interact)
+
+```
+
+Modeling log enrollment improves residual normality and interpretability. A one-unit increase in economic need index is associated with approximately a 0.7% decrease in enrollment, holding borough constant.
+
+```{r}
+library(ggplot2)
+
+ggplot(df, aes(
+  x = economic_need_index,
+  y = log(total_enrollment),
+  color = borough
+)) +
+  geom_point(alpha = 0.2) +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(
+    title = "Economic Need and Enrollment by Borough",
+    x = "Economic Need Index",
+    y = "Log Total Enrollment",
+    color = "Borough"
+  )
+
+```
+
+```{r}
+model_int <- lm(
+  log(total_enrollment) ~ economic_need_index * borough,
+  data = df
+)
+summary(model_int)
+
+```
+
+The interaction model suggests that the relationship between economic need and enrollment varies modestly by borough, with stronger negative associations observed in Manhattan and Brooklyn.
+
+## Final Interpretation
+
+Across New York City public schools, economic need varies substantially by borough, with the Bronx exhibiting the highest average levels of student economic disadvantage and Staten Island the lowest. Exploratory analysis indicates that enrollment size is only weakly associated with economic need, suggesting that school size alone is not a reliable proxy for student disadvantage. Regression results reinforce this finding: after controlling for borough, higher economic need is associated with modestly smaller enrollments, though the effect is limited in magnitude. Diagnostic analysis indicates heteroskedasticity in enrollment outcomes, motivating a log transformation that improves.

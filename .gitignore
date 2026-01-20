@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# RStudio / R
+.Rhistory
+.RData
+.Rproj.user/
+
+# Quarto / rendered artifacts (optional)
+*_files/
+figure-html/
+libs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Python envs
+.venv/
+env/
